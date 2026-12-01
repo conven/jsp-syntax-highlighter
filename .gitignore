@@ -1,0 +1,23 @@
+# Gradle build output
+.gradle/
+build/
+
+# IDE
+.idea/
+*.iml
+*.ipr
+*.iws
+out/
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Gradle wrapper - DO NOT IGNORE
+# gradlew, gradlew.bat, gradle/wrapper/ are intentionally tracked
+
+# IntelliJ Platform Gradle plugin cache
+.intellijPlatform/
+
+# Built artifacts
+*.zip

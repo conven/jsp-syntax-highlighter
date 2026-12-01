@@ -1,0 +1,65 @@
+<idea-plugin>
+    <id>com.backendlab.jsp-highlighter</id>
+    <name>JSP Syntax Highlighter</name>
+    <vendor email="koojaeken@gmail.com" url="https://backend-lab.com">BackendLab</vendor>
+    <version>1.0.1</version>
+    <description><![CDATA[
+    JSP syntax highlighting for IntelliJ IDEA Community Edition.
+    <br/><br/>
+    <b>Features:</b>
+    <ul>
+        <li>JSP directives: <%@ page %>, <%@ taglib %>, <%@ include %></li>
+        <li>Scriptlet delimiters: <% %>, <%= %>, <%! %></li>
+        <li>JSP comments: <%-- --%></li>
+        <li>JSTL tags: c:if, c:forEach, fmt:formatDate, spring:message, and more</li>
+        <li>EL expressions: ${...}, #{...}</li>
+        <li>JavaScript highlighting inside &lt;script&gt; tags</li>
+        <li>CSS highlighting inside &lt;style&gt; tags</li>
+        <li>Customizable colors via Settings > Editor > Color Scheme > JSP</li>
+    </ul>
+    <br/>
+    <b>Why this plugin?</b><br/>
+    IntelliJ IDEA Community Edition does not support JSP files natively.
+    This plugin brings essential JSP syntax highlighting to Community Edition,
+    making it easier to work with legacy JSP projects without requiring Ultimate Edition.
+    <br/><br/>
+    <b>Developed by <a href="https://backend-lab.com">BackendLab</a></b><br/>
+    Found a bug or have a suggestion? Please report it to
+    <a href="mailto:koojaeken@gmail.com">koojaeken@gmail.com</a>
+]]></description>
+
+    <change-notes><![CDATA[
+    <b>1.0.0</b>
+    <ul>
+        <li>Initial release</li>
+        <li>JSP directive, scriptlet, and comment highlighting</li>
+        <li>JSTL tag and attribute highlighting (c, fmt, fn, sql, spring, form, tiles, sec)</li>
+        <li>EL expression highlighting with delimiter distinction</li>
+        <li>JavaScript keyword highlighting in script tags</li>
+        <li>CSS property/value highlighting in style tags</li>
+        <li>Color settings page for customization</li>
+    </ul>
+]]></change-notes>
+
+    <depends>com.intellij.modules.platform</depends>
+    <depends>com.intellij.modules.lang</depends>
+
+    <extensions defaultExtensionNs="com.intellij">
+        <!-- Register startup activity to map .jsp/.jspf/.jspx to HTML FileType -->
+        <postStartupActivity
+            implementation="com.backendlab.jsp.JspFileTypeMappingStartup"/>
+
+        <!-- JSP Annotator registered for HTML language -->
+        <annotator
+            language="HTML"
+            implementationClass="com.backendlab.jsp.JspAnnotator"/>
+
+        <!-- Language injection for <script>, <style>, and <% %> in JSP files -->
+        <multiHostInjector
+            implementation="com.backendlab.jsp.JspLanguageInjector"/>
+
+        <!-- Color Settings Page -->
+        <colorSettingsPage
+            implementation="com.backendlab.jsp.JspColorSettingsPage"/>
+    </extensions>
+</idea-plugin>
