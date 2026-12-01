@@ -10,8 +10,13 @@ import com.intellij.psi.PsiElement;
 import com.intellij.psi.PsiFile;
 import org.jetbrains.annotations.NotNull;
 
+import java.util.ArrayDeque;
+import java.util.Deque;
+import java.util.Set;
+import java.util.TreeSet;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+import java.util.stream.Collectors;
 
 public class JspAnnotator implements Annotator {
 
@@ -27,13 +32,26 @@ public class JspAnnotator implements Annotator {
     private static final Pattern SCRIPTLET_DELIMITER_PATTERN =
             Pattern.compile("<%[!=]?|%>");
 
-    // JSTL tags: <c:if ...>, </c:forEach>, <fmt:formatDate ... />, etc.
-    private static final Pattern JSTL_TAG_PATTERN =
-            Pattern.compile("</?\\s*(c|fmt|fn|sql|x|spring|form|tiles|s|sec):([a-zA-Z]+)([^>]*/?>)");
+    // Tag-library prefixes that are highlighted even without a taglib directive in the file
+    // (they are usually declared in an included header .jspf).
+    static final Set<String> DEFAULT_TAG_PREFIXES = Set.of(
+            "jsp", "c", "fmt", "fn", "sql", "x", "spring", "form", "tiles", "s", "sec");
+
+    // <%@ taglib prefix="ui" ... %>  /  <jsp:directive.taglib prefix="ui" ... />
+    private static final Pattern TAGLIB_PREFIX_PATTERN = Pattern.compile(
+            "(?:<%@\\s*taglib\\b|<jsp:directive\\.taglib\\b)[^>]*?\\bprefix\\s*=\\s*[\"']([A-Za-z_][\\w.-]*)[\"']");
+
+    // JSPX documents declare tag libraries as XML namespaces: xmlns:ui="..."
+    private static final Pattern XMLNS_PREFIX_PATTERN =
+            Pattern.compile("\\bxmlns:([A-Za-z_][\\w.-]*)\\s*=");
+
+    // Attribute part of a tag; quoted values may contain '>' (e.g. test="${a > b}")
+    private static final String TAG_REST = "((?:[^>\"']|\"[^\"]*\"|'[^']*')*?/?>)";
 
     // JSTL attribute names inside tags: var="...", test="...", etc.
+    // name="value" pairs — the value is consumed so that "a == b" inside ${...} is not taken for an attribute
     private static final Pattern ATTRIBUTE_PATTERN =
-            Pattern.compile("\\b([a-zA-Z][a-zA-Z0-9_-]*)\\s*=");
+            Pattern.compile("([a-zA-Z][\\w:.-]*)\\s*=\\s*(?:\"[^\"]*\"|'[^']*'|[^\\s>]+)");
 
     // EL expressions: ${...} or #{...}
     private static final Pattern EL_PATTERN =
@@ -94,7 +112,7 @@ public class JspAnnotator implements Annotator {
         String fileName = file.getName().toLowerCase();
 
         // Only process JSP files
-        if (!fileName.endsWith(".jsp") && !fileName.endsWith(".jspf") && !fileName.endsWith(".jspx")) {
+        if (!JspFiles.isJspName(fileName)) {
             return;
         }
 
@@ -113,8 +131,9 @@ public class JspAnnotator implements Annotator {
         // 2. JSP directives
         highlightPattern(text, baseOffset, JSP_DIRECTIVE_PATTERN, JspHighlightColors.JSP_DIRECTIVE, holder, inComment, false);
 
-        // 3. JSTL tags (with attribute highlighting)
-        highlightJstlTags(text, baseOffset, holder, inComment);
+        // 3. Tag-library tags (JSTL, Spring, jsp:*, and any prefix declared in this file)
+        Pattern tagPattern = buildTagPattern(collectTagPrefixes(text));
+        highlightJstlTags(text, baseOffset, holder, inComment, tagPattern);
 
         // 4. EL expressions
         highlightElExpressions(text, baseOffset, holder, inComment);
@@ -122,7 +141,14 @@ public class JspAnnotator implements Annotator {
         // 5. Scriptlet delimiters (excluding those inside directives/comments)
         highlightScriptletDelimiters(text, baseOffset, holder, inComment);
 
-        // 6. Regex-based JS/CSS highlighting as fallback when language plugins are unavailable
+        // 6. Structural problems: unclosed <% ... %>, unbalanced tag-library tags
+        checkScriptletBalance(text, baseOffset, holder, inComment);
+        if (!fileName.endsWith(".jspf")) {
+            // Fragments are often opened in one file and closed in another, so only check full pages
+            checkTagBalance(text, baseOffset, holder, inComment, tagPattern);
+        }
+
+        // 7. Regex-based JS/CSS highlighting as fallback when language plugins are unavailable
         boolean jsAvailable = Language.findLanguageByID("JavaScript") != null
                 || Language.findLanguageByID("ECMAScript 6") != null;
         boolean cssAvailable = Language.findLanguageByID("CSS") != null;
@@ -278,8 +304,31 @@ public class JspAnnotator implements Annotator {
         }
     }
 
-    private void highlightJstlTags(String text, int baseOffset, AnnotationHolder holder, boolean[] inComment) {
-        Matcher matcher = JSTL_TAG_PATTERN.matcher(text);
+    static Set<String> collectTagPrefixes(String text) {
+        Set<String> prefixes = new TreeSet<>(DEFAULT_TAG_PREFIXES);
+        Matcher taglib = TAGLIB_PREFIX_PATTERN.matcher(text);
+        while (taglib.find()) {
+            prefixes.add(taglib.group(1));
+        }
+        Matcher xmlns = XMLNS_PREFIX_PATTERN.matcher(text);
+        while (xmlns.find()) {
+            prefixes.add(xmlns.group(1));
+        }
+        return prefixes;
+    }
+
+    /** group(1) = prefix, group(2) = tag name, group(3) = attributes + closing bracket */
+    static Pattern buildTagPattern(Set<String> prefixes) {
+        String alternatives = prefixes.stream()
+                .sorted((a, b) -> b.length() - a.length())   // longest first: "spring" before "s"
+                .map(Pattern::quote)
+                .collect(Collectors.joining("|"));
+        return Pattern.compile("</?\\s*(" + alternatives + "):([a-zA-Z][\\w.-]*)" + TAG_REST);
+    }
+
+    private void highlightJstlTags(String text, int baseOffset, AnnotationHolder holder, boolean[] inComment,
+                                   Pattern tagPattern) {
+        Matcher matcher = tagPattern.matcher(text);
         while (matcher.find()) {
             if (isInComment(inComment, matcher.start(), matcher.end())) {
                 continue;
@@ -406,6 +455,97 @@ public class JspAnnotator implements Annotator {
                     .textAttributes(JspHighlightColors.JSP_SCRIPTLET_DELIMITER)
                     .create();
         }
+    }
+
+    // ==================== Structural checks ====================
+
+    static final String MSG_UNCLOSED_SCRIPTLET = "Unclosed JSP element: missing '%>'";
+    static final String MSG_NESTED_SCRIPTLET = "'<%' inside a scriptlet: is a '%>' missing before it?";
+    static final String MSG_UNCLOSED_TAG = "Tag <%s> is not closed";
+
+    /**
+     * Follows JSP parsing rules: once {@code <%} opens, everything up to the next {@code %>} belongs to it.
+     * A {@code <%} met inside that region almost always means the previous {@code %>} was forgotten.
+     */
+    private void checkScriptletBalance(String text, int baseOffset, AnnotationHolder holder, boolean[] inComment) {
+        int openAt = -1;
+        int i = 0;
+        while (i < text.length() - 1) {
+            if (inComment[i]) {
+                i++;
+                continue;
+            }
+            if (text.startsWith("<%", i)) {
+                if (openAt >= 0) {
+                    problem(holder, HighlightSeverity.WARNING, MSG_NESTED_SCRIPTLET, baseOffset + i, baseOffset + i + 2);
+                } else {
+                    openAt = i;
+                }
+                i += 2;
+            } else if (openAt >= 0 && text.startsWith("%>", i)) {
+                openAt = -1;
+                i += 2;
+            } else {
+                i++;
+            }
+        }
+        if (openAt >= 0) {
+            int end = Math.min(openAt + 3, text.length());
+            problem(holder, HighlightSeverity.ERROR, MSG_UNCLOSED_SCRIPTLET, baseOffset + openAt, baseOffset + end);
+        }
+    }
+
+    private record OpenTag(String name, int nameStart, int nameEnd) {
+    }
+
+    private void checkTagBalance(String text, int baseOffset, AnnotationHolder holder, boolean[] inComment,
+                                 Pattern tagPattern) {
+        Deque<OpenTag> stack = new ArrayDeque<>();
+        Matcher matcher = tagPattern.matcher(text);
+        while (matcher.find()) {
+            if (isInComment(inComment, matcher.start(), matcher.end())) {
+                continue;
+            }
+            String name = matcher.group(1) + ":" + matcher.group(2);
+            int nameStart = matcher.start(1);
+            int nameEnd = matcher.end(2);
+            boolean closing = text.startsWith("</", matcher.start());
+            boolean selfClosing = matcher.group(3).endsWith("/>");
+
+            if (!closing) {
+                if (!selfClosing) {
+                    stack.push(new OpenTag(name, nameStart, nameEnd));
+                }
+                continue;
+            }
+
+            if (stack.stream().noneMatch(t -> t.name().equals(name))) {
+                // A stray closing tag is already reported by the HTML parser ("Closing tag matches nothing")
+                continue;
+            }
+            // Everything opened after the matching tag was never closed
+            while (!stack.isEmpty()) {
+                OpenTag open = stack.pop();
+                if (open.name().equals(name)) {
+                    break;
+                }
+                reportUnclosed(holder, baseOffset, open);
+            }
+        }
+        for (OpenTag open : stack) {
+            reportUnclosed(holder, baseOffset, open);
+        }
+    }
+
+    private void reportUnclosed(AnnotationHolder holder, int baseOffset, OpenTag open) {
+        problem(holder, HighlightSeverity.WARNING, String.format(MSG_UNCLOSED_TAG, open.name()),
+                baseOffset + open.nameStart(), baseOffset + open.nameEnd());
+    }
+
+    private static void problem(AnnotationHolder holder, HighlightSeverity severity, String message, int start, int end) {
+        holder.newAnnotation(severity, message)
+                .range(new TextRange(start, end))
+                .create();
     }
 
     private static void markRange(boolean[] arr, int start, int end) {

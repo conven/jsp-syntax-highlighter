@@ -27,17 +27,10 @@ public class JspLanguageInjector implements MultiHostInjector {
     private static final Pattern SCRIPTLET_PATTERN =
             Pattern.compile("(<%=|<%!|<%)([\\s\\S]*?)(%>)");
 
-    private static boolean isJspFile(@NotNull PsiElement element) {
-        PsiFile file = element.getContainingFile();
-        if (file == null) return false;
-        String name = file.getName().toLowerCase();
-        return name.endsWith(".jsp") || name.endsWith(".jspf") || name.endsWith(".jspx");
-    }
-
     @Override
     public void getLanguagesToInject(@NotNull MultiHostRegistrar registrar,
                                      @NotNull PsiElement context) {
-        if (!isJspFile(context)) return;
+        if (!JspFiles.isJsp(context.getContainingFile())) return;
 
         if (context instanceof XmlTag) {
             injectIntoTag(registrar, (XmlTag) context);
