@@ -24,11 +24,17 @@
     making it easier to work with legacy JSP projects without requiring Ultimate Edition.
     <br/><br/>
     <b>Developed by <a href="https://backend-lab.com">BackendLab</a></b><br/>
-    Found a bug or have a suggestion? Please report it to
+    Source code: <a href="https://github.com/conven/jsp-syntax-highlighter">GitHub</a><br/>
+    Found a bug or have a suggestion? Please open an
+    <a href="https://github.com/conven/jsp-syntax-highlighter/issues">issue</a> or email
     <a href="mailto:koojaeken@gmail.com">koojaeken@gmail.com</a>
 ]]></description>
 
     <change-notes><![CDATA[
+    <b>1.0.1</b>
+    <ul>
+        <li>Compatibility with IntelliJ IDEA 2026.2 and later (removed upper build limit)</li>
+    </ul>
     <b>1.0.0</b>
     <ul>
         <li>Initial release</li>

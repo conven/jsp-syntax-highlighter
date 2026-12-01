@@ -42,11 +42,13 @@ The built plugin will be located in `build/distributions/`.
 
 ## Bug Reports & Suggestions
 
-Found a bug or have a suggestion? Please contact us at [koojaeken@gmail.com](mailto:koojaeken@gmail.com).
+Found a bug or have a suggestion? Please [open an issue](https://github.com/conven/jsp-syntax-highlighter/issues) or contact us at [koojaeken@gmail.com](mailto:koojaeken@gmail.com).
 
 ## Links
 
 - **Homepage**: [https://backend-lab.com](https://backend-lab.com)
+- **JetBrains Marketplace**: [JSP Syntax Highlighter](https://plugins.jetbrains.com/plugin/30489-jsp-syntax-highlighter)
+- **Source code**: [github.com/conven/jsp-syntax-highlighter](https://github.com/conven/jsp-syntax-highlighter)
 
 ## License
 
