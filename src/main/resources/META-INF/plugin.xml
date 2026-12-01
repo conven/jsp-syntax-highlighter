@@ -2,26 +2,33 @@
     <id>com.backendlab.jsp-highlighter</id>
     <name>JSP Syntax Highlighter</name>
     <vendor email="koojaeken@gmail.com" url="https://backend-lab.com">BackendLab</vendor>
-    <version>1.0.1</version>
+    <version>1.1.0</version>
     <description><![CDATA[
-    JSP syntax highlighting for IntelliJ IDEA Community Edition.
+    JSP syntax highlighting and editing support for IntelliJ IDEA Community Edition.
     <br/><br/>
-    <b>Features:</b>
+    <b>Highlighting</b>
     <ul>
-        <li>JSP directives: <%@ page %>, <%@ taglib %>, <%@ include %></li>
-        <li>Scriptlet delimiters: <% %>, <%= %>, <%! %></li>
-        <li>JSP comments: <%-- --%></li>
-        <li>JSTL tags: c:if, c:forEach, fmt:formatDate, spring:message, and more</li>
+        <li>JSP directives: &lt;%@ page %&gt;, &lt;%@ taglib %&gt;, &lt;%@ include %&gt;</li>
+        <li>Scriptlet delimiters: &lt;% %&gt;, &lt;%= %&gt;, &lt;%! %&gt;</li>
+        <li>JSP comments: &lt;%-- --%&gt;</li>
+        <li>Tag libraries: jsp:include, c:if, c:forEach, fmt:formatDate, spring:message, and more &mdash;
+            plus any prefix declared with &lt;%@ taglib prefix="..." %&gt; in the page</li>
         <li>EL expressions: ${...}, #{...}</li>
-        <li>JavaScript highlighting inside &lt;script&gt; tags</li>
-        <li>CSS highlighting inside &lt;style&gt; tags</li>
-        <li>Customizable colors via Settings > Editor > Color Scheme > JSP</li>
+        <li>JavaScript inside &lt;script&gt;, CSS inside &lt;style&gt;, Java inside scriptlets</li>
+        <li>Customizable colors via Settings &gt; Editor &gt; Color Scheme &gt; JSP</li>
     </ul>
-    <br/>
+    <b>Editing</b>
+    <ul>
+        <li>Ctrl+Click on an include path (&lt;%@ include file %&gt;, &lt;jsp:include page&gt;, &lt;c:import url&gt;) opens the file</li>
+        <li>Ctrl+/ comments out markup with &lt;%-- --%&gt; (not sent to the browser)</li>
+        <li>Folding for multi-line scriptlets and JSP comments</li>
+        <li>Warnings for an unclosed &lt;% ... %&gt; and unbalanced tag-library tags</li>
+    </ul>
     <b>Why this plugin?</b><br/>
     IntelliJ IDEA Community Edition does not support JSP files natively.
-    This plugin brings essential JSP syntax highlighting to Community Edition,
+    This plugin brings essential JSP support to Community Edition,
     making it easier to work with legacy JSP projects without requiring Ultimate Edition.
+    In IntelliJ IDEA Ultimate the built-in JSP support is left untouched.
     <br/><br/>
     <b>Developed by <a href="https://backend-lab.com">BackendLab</a></b><br/>
     Source code: <a href="https://github.com/conven/jsp-syntax-highlighter">GitHub</a><br/>
@@ -31,6 +38,18 @@
 ]]></description>
 
     <change-notes><![CDATA[
+    <b>1.1.0</b>
+    <ul>
+        <li>Ctrl+Click navigation from include paths to the included file</li>
+        <li>Ctrl+/ and Ctrl+Shift+/ insert JSP comments &lt;%-- --%&gt; in markup</li>
+        <li>Folding for multi-line scriptlets and JSP comments</li>
+        <li>Warnings for an unclosed &lt;% ... %&gt; and unbalanced tag-library tags</li>
+        <li>Highlighting for jsp:* standard actions and custom taglib prefixes declared in the page</li>
+        <li>Fixed: tags whose attribute value contains '&gt;' (e.g. test="${a &gt; b}") were highlighted only partially</li>
+        <li>Fixed: IntelliJ IDEA Ultimate's built-in JSP support is no longer overridden,
+            and a file type you assign to .jsp yourself is kept after restart</li>
+        <li>New plugin icon</li>
+    </ul>
     <b>1.0.1</b>
     <ul>
         <li>Compatibility with IntelliJ IDEA 2026.2 and later (removed upper build limit)</li>
@@ -51,11 +70,11 @@
     <depends>com.intellij.modules.lang</depends>
 
     <extensions defaultExtensionNs="com.intellij">
-        <!-- Register startup activity to map .jsp/.jspf/.jspx to HTML FileType -->
+        <!-- Map .jsp/.jspf/.jspx to the HTML file type when nothing else claims them -->
         <postStartupActivity
             implementation="com.backendlab.jsp.JspFileTypeMappingStartup"/>
 
-        <!-- JSP Annotator registered for HTML language -->
+        <!-- Highlighting and structural warnings (HTML language, JSP files only) -->
         <annotator
             language="HTML"
             implementationClass="com.backendlab.jsp.JspAnnotator"/>
@@ -63,6 +82,20 @@
         <!-- Language injection for <script>, <style>, and <% %> in JSP files -->
         <multiHostInjector
             implementation="com.backendlab.jsp.JspLanguageInjector"/>
+
+        <!-- Folding for multi-line scriptlets and JSP comments -->
+        <lang.foldingBuilder
+            language="HTML"
+            implementationClass="com.backendlab.jsp.JspFoldingBuilder"/>
+
+        <!-- Ctrl+/ uses JSP comments in JSP markup -->
+        <multiLangCommenter
+            order="first"
+            implementation="com.backendlab.jsp.JspCommentProvider"/>
+
+        <!-- Ctrl+Click on include paths -->
+        <gotoDeclarationHandler
+            implementation="com.backendlab.jsp.JspIncludeGotoHandler"/>
 
         <!-- Color Settings Page -->
         <colorSettingsPage
