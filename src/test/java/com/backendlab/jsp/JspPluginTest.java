@@ -42,10 +42,13 @@ public class JspPluginTest extends BasePlatformTestCase {
             for (String ext : JspFileTypeMappingStartup.JSP_EXTENSIONS) {
                 ftm.removeAssociatedExtension(HtmlFileType.INSTANCE, ext);
             }
+            // A real Community install maps .jsp to its "JSP (syntax highlighting only)" placeholder
+            ftm.associateExtension(ftm.findFileTypeByName("JSP"), "jsp");
             ftm.associateExtension(PlainTextFileType.INSTANCE, "jspx");   // user's own choice
         });
         try {
-            assertInstanceOf(ftm.getFileTypeByExtension("jsp"), UnknownFileType.class);
+            assertTrue(JspFileTypeMappingStartup.isSyntaxOnlyPlaceholder(ftm.getFileTypeByExtension("jsp")));
+            assertInstanceOf(ftm.getFileTypeByExtension("jspf"), UnknownFileType.class);
             assertNull("Community's 'JSP (syntax highlighting only)' type is not native JSP support",
                     JspFileTypeMappingStartup.nativeFileType(ftm, "JSP"));
 
@@ -55,8 +58,10 @@ public class JspPluginTest extends BasePlatformTestCase {
             assertSame(HtmlFileType.INSTANCE, ftm.getFileTypeByExtension("jspf"));
             assertSame("A type the user picked is kept", PlainTextFileType.INSTANCE, ftm.getFileTypeByExtension("jspx"));
         } finally {
-            ApplicationManager.getApplication().runWriteAction(() ->
-                    ftm.removeAssociatedExtension(PlainTextFileType.INSTANCE, "jspx"));
+            ApplicationManager.getApplication().runWriteAction(() -> {
+                ftm.removeAssociatedExtension(PlainTextFileType.INSTANCE, "jspx");
+                ftm.removeAssociatedExtension(ftm.findFileTypeByName("JSP"), "jsp");
+            });
             mapJspToHtml();
         }
     }

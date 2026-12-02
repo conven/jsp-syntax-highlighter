@@ -17,7 +17,8 @@ import org.jetbrains.annotations.Nullable;
 /**
  * Maps .jsp/.jspf/.jspx to the HTML file type so the annotator and injector can work on them.
  * <p>
- * Only touches an extension that no other file type has claimed:
+ * Only touches an extension that no real file type has claimed
+ * (Community Edition's "JSP (syntax highlighting only)" placeholder does not count):
  * <ul>
  *   <li>IDEs with native JSP support (IntelliJ IDEA Ultimate) keep their own JSP file type.</li>
  *   <li>If the user re-assigned the extension to something else, that choice is respected on every restart.</li>
@@ -82,7 +83,16 @@ public class JspFileTypeMappingStartup implements ProjectActivity {
         return type;
     }
 
+    /**
+     * No file type, or Community Edition's built-in "JSP (syntax highlighting only)" placeholder,
+     * which claims .jsp / .jspf by default but only colors keywords and strings.
+     */
     static boolean isUnclaimed(@NotNull FileType current) {
-        return current instanceof UnknownFileType;
+        return current instanceof UnknownFileType || isSyntaxOnlyPlaceholder(current);
+    }
+
+    static boolean isSyntaxOnlyPlaceholder(@NotNull FileType type) {
+        return type instanceof AbstractFileType
+                && ("JSP".equalsIgnoreCase(type.getName()) || "JSPX".equalsIgnoreCase(type.getName()));
     }
 }
