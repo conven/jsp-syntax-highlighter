@@ -145,6 +145,13 @@ public class EmbeddedCodeHighlightTest extends BasePlatformTestCase {
         assertFalse(s.toString(), s.stream().anyMatch(x -> x.startsWith("btn")));
     }
 
+    public void testEscapedElIsAJavaScriptInterpolation() {
+        List<String> s = pageSpans("<script>\nvar t = `of \\${total}`;\nvar n = 1;\n</script>\n");
+        assertHas(s, "`of  JS_STRING", "\\${ JS_INTERPOLATION", "} JS_INTERPOLATION", "` JS_STRING", "1 JS_NUMBER");
+        assertEquals(s.toString(), 2, s.stream().filter(x -> x.equals("var JS_KEYWORD")).count());
+        assertFalse(s.toString(), s.stream().anyMatch(x -> x.startsWith("${") || x.contains("EL_")));
+    }
+
     public void testScriptTemplatesAreNotJavaScript() {
         List<String> s = pageSpans("<script type=\"text/template\">var x = 1;</script>\n");
         assertFalse(s.toString(), s.contains("var JS_KEYWORD"));

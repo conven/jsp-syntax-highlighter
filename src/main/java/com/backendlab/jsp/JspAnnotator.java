@@ -159,7 +159,7 @@ public class JspAnnotator implements Annotator {
         }
         Matcher el = EL_PATTERN.matcher(text);
         while (el.find()) {
-            if (!mask[el.start()]) {
+            if (!mask[el.start()] && !isEscapedEl(text, el.start())) {
                 markRange(mask, el.start(), el.end());
             }
         }
@@ -330,10 +330,15 @@ public class JspAnnotator implements Annotator {
         }
     }
 
+    /** {@code \${x}} is sent to the browser as the literal text {@code ${x}}: not EL. */
+    static boolean isEscapedEl(String text, int start) {
+        return start > 0 && text.charAt(start - 1) == '\\';
+    }
+
     private static void highlightElExpressions(String text, HighlightSink sink, boolean[] inComment) {
         Matcher matcher = EL_PATTERN.matcher(text);
         while (matcher.find()) {
-            if (isInComment(inComment, matcher.start(), matcher.end())) {
+            if (isInComment(inComment, matcher.start(), matcher.end()) || isEscapedEl(text, matcher.start())) {
                 continue;
             }
             sink.add(matcher.start(), matcher.start() + 2, JspHighlightColors.EL_DELIMITER);
