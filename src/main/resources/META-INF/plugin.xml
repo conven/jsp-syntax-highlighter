@@ -50,6 +50,8 @@
             numbers with units, colors, functions and more</li>
         <li>JavaScript in on* event attributes and CSS in style attributes are highlighted</li>
         <li>The color settings page now shows a live preview</li>
+        <li>Directives: &lt;%@ and %&gt; share one color; attribute names and values are colored separately</li>
+        <li>Fixed: &lt;!DOCTYPE html&gt; after JSP directives was marked as an error</li>
         <li>Fixed: a JSP comment inside &lt;script&gt; or &lt;style&gt; switched off highlighting of the whole block</li>
         <li>Ctrl+Click navigation from include paths to the included file</li>
         <li>Ctrl+/ and Ctrl+Shift+/ insert JSP comments &lt;%-- --%&gt; in markup</li>
@@ -89,6 +91,10 @@
         <annotator
             language="HTML"
             implementationClass="com.backendlab.jsp.JspAnnotator"/>
+
+        <!-- No "Unexpected tokens" on a doctype that follows JSP directives -->
+        <highlightErrorFilter
+            implementation="com.backendlab.jsp.JspHighlightErrorFilter"/>
 
         <!-- Language injection for <script>, <style>, and <% %> in JSP files -->
         <multiHostInjector

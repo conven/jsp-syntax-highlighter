@@ -24,17 +24,17 @@ public class JspAnnotator implements Annotator {
     private static final Pattern JSP_COMMENT_PATTERN =
             Pattern.compile("<%--[\\s\\S]*?--%>");
 
-    // JSP directives: <%@ page|include|taglib ... %>
-    private static final Pattern JSP_DIRECTIVE_PATTERN =
-            Pattern.compile("<%@\\s*(page|include|taglib)\\b[^%]*%>");
-
-    // Any JSP element: directive, scriptlet, expression, declaration
+    // Any JSP element: directive, scriptlet, expression, declaration (unclosed: runs to the end of the file)
     private static final Pattern JSP_ELEMENT_PATTERN =
             Pattern.compile("<%[\\s\\S]*?(?:%>|$)");
 
-    // Scriptlet delimiters: <%  <%=  <%!  %>
-    private static final Pattern SCRIPTLET_DELIMITER_PATTERN =
-            Pattern.compile("<%[!=]?|%>");
+    // Directive name right after <%@ : page, include, taglib, tag, attribute, variable
+    private static final Pattern DIRECTIVE_NAME_PATTERN =
+            Pattern.compile("\\s*([a-zA-Z]+)\\b");
+
+    // Directive attribute: name="value" / name='value'; group 2 includes the quotes
+    private static final Pattern DIRECTIVE_ATTRIBUTE_PATTERN =
+            Pattern.compile("([a-zA-Z][\\w.-]*)\\s*=\\s*(\"[^\"]*\"|'[^']*')");
 
     // Tag-library prefixes that are highlighted even without a taglib directive in the file
     // (they are usually declared in an included header .jspf).
@@ -130,22 +130,14 @@ public class JspAnnotator implements Annotator {
             markRange(inComment, comment.start(), comment.end());
         }
 
-        // 2. JSP directives
-        Matcher directive = JSP_DIRECTIVE_PATTERN.matcher(text);
-        while (directive.find()) {
-            if (!isInComment(inComment, directive.start(), directive.end())) {
-                sink.add(directive.start(), directive.end(), JspHighlightColors.JSP_DIRECTIVE);
-            }
-        }
+        // 2. Directives <%@ ... %> and the delimiters of <% %>, <%= %>, <%! %>
+        highlightJspElements(text, sink, inComment);
 
         // 3. Tag-library tags (JSTL, Spring, jsp:*, and any prefix declared in this file)
         highlightJstlTags(text, sink, inComment, tagPattern);
 
         // 4. EL expressions
         highlightElExpressions(text, sink, inComment);
-
-        // 5. Scriptlet delimiters (excluding those inside directives/comments)
-        highlightScriptletDelimiters(text, sink, inComment);
 
         // 6. JavaScript / CSS when the IDE has no plugin for them (IntelliJ IDEA Community)
         if (highlightJs || highlightCss) {
@@ -352,20 +344,47 @@ public class JspAnnotator implements Annotator {
         }
     }
 
-    private static void highlightScriptletDelimiters(String text, HighlightSink sink, boolean[] inComment) {
-        Matcher matcher = SCRIPTLET_DELIMITER_PATTERN.matcher(text);
-        while (matcher.find()) {
-            if (isInComment(inComment, matcher.start(), matcher.end())) {
+    /**
+     * A directive gets one color for {@code <%@}, its name and {@code %>}, plus attribute names and values;
+     * a scriptlet, expression or declaration gets the same color for its opener and its own {@code %>}.
+     */
+    private static void highlightJspElements(String text, HighlightSink sink, boolean[] inComment) {
+        Matcher element = JSP_ELEMENT_PATTERN.matcher(text);
+        while (element.find()) {
+            int start = element.start();
+            if (inComment[start]) {
                 continue;
             }
-            if (matcher.group().startsWith("<%")) {
-                // Skip directives (<%@) and comment starts (<%--)
-                int after = matcher.end();
-                if (text.startsWith("@", after) || text.startsWith("--", after)) {
-                    continue;
-                }
+            int end = element.end();
+            boolean closed = end - 2 >= start + 2 && text.startsWith("%>", end - 2);
+            if (text.startsWith("<%@", start)) {
+                highlightDirective(text, start, end, closed, sink);
+                continue;
             }
-            sink.add(matcher.start(), matcher.end(), JspHighlightColors.JSP_SCRIPTLET_DELIMITER);
+            int openerLength = text.startsWith("<%=", start) || text.startsWith("<%!", start) ? 3 : 2;
+            sink.add(start, start + openerLength, JspHighlightColors.JSP_SCRIPTLET_DELIMITER);
+            if (closed) {
+                sink.add(end - 2, end, JspHighlightColors.JSP_SCRIPTLET_DELIMITER);
+            }
+        }
+    }
+
+    private static void highlightDirective(String text, int start, int end, boolean closed, HighlightSink sink) {
+        sink.add(start, start + 3, JspHighlightColors.JSP_DIRECTIVE);
+        int bodyEnd = closed ? end - 2 : end;
+        int attributesFrom = start + 3;
+        Matcher name = DIRECTIVE_NAME_PATTERN.matcher(text).region(attributesFrom, bodyEnd);
+        if (name.lookingAt()) {
+            sink.add(name.start(1), name.end(1), JspHighlightColors.JSP_DIRECTIVE);
+            attributesFrom = name.end();
+        }
+        Matcher attribute = DIRECTIVE_ATTRIBUTE_PATTERN.matcher(text).region(attributesFrom, bodyEnd);
+        while (attribute.find()) {
+            sink.add(attribute.start(1), attribute.end(1), JspHighlightColors.JSP_DIRECTIVE_ATTRIBUTE);
+            sink.add(attribute.start(2), attribute.end(2), JspHighlightColors.JSP_DIRECTIVE_VALUE);
+        }
+        if (closed) {
+            sink.add(end - 2, end, JspHighlightColors.JSP_DIRECTIVE);
         }
     }
 

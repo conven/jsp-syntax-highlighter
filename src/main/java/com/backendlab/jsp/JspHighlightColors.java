@@ -10,6 +10,12 @@ public final class JspHighlightColors {
     public static final TextAttributesKey JSP_DIRECTIVE =
             createTextAttributesKey("JSP_DIRECTIVE", DefaultLanguageHighlighterColors.METADATA);
 
+    public static final TextAttributesKey JSP_DIRECTIVE_ATTRIBUTE =
+            createTextAttributesKey("JSP_DIRECTIVE_ATTRIBUTE", DefaultLanguageHighlighterColors.MARKUP_ATTRIBUTE);
+
+    public static final TextAttributesKey JSP_DIRECTIVE_VALUE =
+            createTextAttributesKey("JSP_DIRECTIVE_VALUE", DefaultLanguageHighlighterColors.STRING);
+
     public static final TextAttributesKey JSP_SCRIPTLET_DELIMITER =
             createTextAttributesKey("JSP_SCRIPTLET_DELIMITER", DefaultLanguageHighlighterColors.KEYWORD);
 

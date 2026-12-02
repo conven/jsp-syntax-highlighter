@@ -21,6 +21,8 @@ public class JspColorSettingsPage implements ColorSettingsPage {
 
     private static final AttributesDescriptor[] DESCRIPTORS = new AttributesDescriptor[]{
             new AttributesDescriptor("JSP//Directive", JspHighlightColors.JSP_DIRECTIVE),
+            new AttributesDescriptor("JSP//Directive attribute", JspHighlightColors.JSP_DIRECTIVE_ATTRIBUTE),
+            new AttributesDescriptor("JSP//Directive attribute value", JspHighlightColors.JSP_DIRECTIVE_VALUE),
             new AttributesDescriptor("JSP//Scriptlet delimiter", JspHighlightColors.JSP_SCRIPTLET_DELIMITER),
             new AttributesDescriptor("JSP//Comment", JspHighlightColors.JSP_COMMENT),
             new AttributesDescriptor("JSP//Tag library tag", JspHighlightColors.JSTL_TAG),
