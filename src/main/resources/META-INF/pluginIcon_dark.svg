@@ -1,4 +1,6 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="40" height="40" viewBox="0 0 40 40">
-  <rect x="1" y="1" width="38" height="38" rx="8" ry="8" fill="#4A8FE2" stroke="#5CA0F0" stroke-width="1"/>
-  <text x="20" y="25" font-family="Arial, Helvetica, sans-serif" font-size="14" font-weight="bold" fill="#FFFFFF" text-anchor="middle">JSP</text>
+<svg xmlns="http://www.w3.org/2000/svg" width="40" height="40" viewBox="0 0 40 40" fill="none" stroke-linecap="round" stroke-linejoin="round">
+  <path d="M11 11 3.5 20 11 29M29 11l7.5 9-7.5 9" stroke="#6B9BFA" stroke-width="3.2"/>
+  <path d="M25 12 15 28" stroke="#F28C3A" stroke-width="2.8"/>
+  <circle cx="15.6" cy="14.6" r="2.4" stroke="#F28C3A" stroke-width="2.3"/>
+  <circle cx="24.4" cy="25.4" r="2.4" stroke="#F28C3A" stroke-width="2.3"/>
 </svg>
