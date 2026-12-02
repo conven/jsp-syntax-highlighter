@@ -4,7 +4,15 @@ JSP syntax highlighting for IntelliJ IDEA Community Edition.
 
 ## Screenshots
 
-<!-- TODO: Add screenshots -->
+**JSP** — directives, tag libraries, EL, scriptlets, `<style>` and attribute code
+
+![JSP page](docs/screenshots/jsp.png)
+
+**MyBatis mapper XML** — SQL, `#{parameter}` / `${substitution}`, `test="..."` conditions
+
+![MyBatis mapper](docs/screenshots/mybatis.png)
+
+Sample files used for these: [samples/](samples/)
 
 ## Features
 
