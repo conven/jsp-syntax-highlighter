@@ -2,7 +2,7 @@
     <id>com.backendlab.jsp-highlighter</id>
     <name>JSP Syntax Highlighter</name>
     <vendor email="koojaeken@gmail.com" url="https://backend-lab.com">BackendLab</vendor>
-    <version>1.1.0</version>
+    <version>1.1.1</version>
     <description><![CDATA[
     JSP syntax highlighting and editing support for IntelliJ IDEA Community Edition.
     <br/><br/>
@@ -51,6 +51,11 @@
 ]]></description>
 
     <change-notes><![CDATA[
+    <b>1.1.1</b>
+    <ul>
+        <li>Fixed: highlighting was missing while the IDE was indexing (for example right after opening a project or a Gradle build)</li>
+        <li>Fixed: an escaped \${...} in a JavaScript template literal was treated as EL</li>
+    </ul>
     <b>1.1.0</b>
     <ul>
         <li>SQL highlighting in MyBatis / iBatis mapper XML, with #{...} and ${...} parameters</li>

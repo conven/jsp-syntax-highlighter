@@ -4,6 +4,7 @@ import com.intellij.lang.annotation.AnnotationHolder;
 import com.intellij.lang.annotation.Annotator;
 import com.intellij.lang.annotation.HighlightSeverity;
 import com.intellij.lang.injection.InjectedLanguageManager;
+import com.intellij.openapi.project.DumbAware;
 import com.intellij.openapi.util.TextRange;
 import com.intellij.psi.PsiElement;
 import com.intellij.psi.PsiFile;
@@ -26,7 +27,7 @@ import java.util.regex.Pattern;
  * and the OGNL conditions in {@code test="..."}.
  * Steps aside where another plugin has already injected a language (e.g. SQL support in IntelliJ IDEA Ultimate).
  */
-public class MyBatisAnnotator implements Annotator {
+public class MyBatisAnnotator implements Annotator, DumbAware {
 
     static final Set<String> MAPPER_ROOTS = Set.of("mapper", "sqlMap");
 

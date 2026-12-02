@@ -176,6 +176,26 @@ public class EmbeddedCodeHighlightTest extends BasePlatformTestCase {
         assertHas(keys, ".a CSS_CLASS", "color CSS_PROPERTY", "go JS_FUNCTION_DECLARATION");
     }
 
+    public void testHighlightingWorksWhileIndexing() {
+        ApplicationManager.getApplication().runWriteAction(() ->
+                FileTypeManager.getInstance().associateExtension(HtmlFileType.INSTANCE, "jsp"));
+        String text = "<%@ page language=\"java\" %>\n<style>.a { color: red; }</style>\n<p>${x}</p>\n";
+        myFixture.configureByText("page.jsp", text);
+        List<String> keys = new ArrayList<>();
+        ((com.intellij.codeInsight.daemon.impl.DaemonCodeAnalyzerImpl)
+                com.intellij.codeInsight.daemon.DaemonCodeAnalyzer.getInstance(getProject()))
+                .mustWaitForSmartMode(false, getTestRootDisposable());
+        com.intellij.testFramework.DumbModeTestUtils.runInDumbModeSynchronously(getProject(), () -> {
+            for (HighlightInfo info : myFixture.doHighlighting()) {
+                if (info.forcedTextAttributesKey != null) {
+                    keys.add(text.substring(info.getStartOffset(), info.getEndOffset()) + " "
+                            + name(info.forcedTextAttributesKey));
+                }
+            }
+        });
+        assertHas(keys, "<%@ JSP_DIRECTIVE", ".a CSS_CLASS", "x EL_EXPRESSION");
+    }
+
     public void testColorSettingsDemoIsMarkedUp() {
         String demo = new JspColorSettingsPage().getDemoText();
         for (String tag : new JspColorSettingsPage().getAdditionalHighlightingTagToDescriptorMap().keySet()) {

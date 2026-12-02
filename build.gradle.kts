@@ -1,4 +1,4 @@
-import org.jetbrains.intellij.platform.gradle.TestFrameworkType
+﻿import org.jetbrains.intellij.platform.gradle.TestFrameworkType
 
 plugins {
     id("java")
@@ -6,7 +6,7 @@ plugins {
 }
 
 group = "com.backendlab"
-version = "1.1.0"
+version = "1.1.1"
 
 repositories {
     mavenCentral()
@@ -36,7 +36,7 @@ tasks {
     }
     patchPluginXml {
         sinceBuild.set("241")
-        untilBuild = provider { null }  // 상한 없음 — 새 IDE 나와도 호환 유지
+        untilBuild = provider { null }  // ?곹븳 ?놁쓬 ????IDE ?섏????명솚 ?좎?
     }
     buildSearchableOptions {
         enabled = false
