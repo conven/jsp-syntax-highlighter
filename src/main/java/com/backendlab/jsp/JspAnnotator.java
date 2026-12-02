@@ -4,7 +4,6 @@ import com.intellij.lang.Language;
 import com.intellij.lang.annotation.AnnotationHolder;
 import com.intellij.lang.annotation.Annotator;
 import com.intellij.lang.annotation.HighlightSeverity;
-import com.intellij.openapi.editor.colors.TextAttributesKey;
 import com.intellij.openapi.util.TextRange;
 import com.intellij.psi.PsiElement;
 import com.intellij.psi.PsiFile;
@@ -12,6 +11,7 @@ import org.jetbrains.annotations.NotNull;
 
 import java.util.ArrayDeque;
 import java.util.Deque;
+import java.util.Locale;
 import java.util.Set;
 import java.util.TreeSet;
 import java.util.regex.Matcher;
@@ -27,6 +27,10 @@ public class JspAnnotator implements Annotator {
     // JSP directives: <%@ page|include|taglib ... %>
     private static final Pattern JSP_DIRECTIVE_PATTERN =
             Pattern.compile("<%@\\s*(page|include|taglib)\\b[^%]*%>");
+
+    // Any JSP element: directive, scriptlet, expression, declaration
+    private static final Pattern JSP_ELEMENT_PATTERN =
+            Pattern.compile("<%[\\s\\S]*?(?:%>|$)");
 
     // Scriptlet delimiters: <%  <%=  <%!  %>
     private static final Pattern SCRIPTLET_DELIMITER_PATTERN =
@@ -48,7 +52,6 @@ public class JspAnnotator implements Annotator {
     // Attribute part of a tag; quoted values may contain '>' (e.g. test="${a > b}")
     private static final String TAG_REST = "((?:[^>\"']|\"[^\"]*\"|'[^']*')*?/?>)";
 
-    // JSTL attribute names inside tags: var="...", test="...", etc.
     // name="value" pairs — the value is consumed so that "a == b" inside ${...} is not taken for an attribute
     private static final Pattern ATTRIBUTE_PATTERN =
             Pattern.compile("([a-zA-Z][\\w:.-]*)\\s*=\\s*(?:\"[^\"]*\"|'[^']*'|[^\\s>]+)");
@@ -57,252 +60,233 @@ public class JspAnnotator implements Annotator {
     private static final Pattern EL_PATTERN =
             Pattern.compile("[#$]\\{[^}]*\\}");
 
-    // <script ...> ... </script> block detection (case-insensitive)
-    private static final Pattern SCRIPT_BLOCK_PATTERN =
-            Pattern.compile("<script(?:\\s[^>]*)?>([\\s\\S]*?)</script\\s*>", Pattern.CASE_INSENSITIVE);
+    // Start-tag attributes may hold quoted '>' (e.g. src="<%= ctx %>/a.js")
+    private static final String START_TAG_ATTRIBUTES = "((?:\\s(?:[^>\"']|\"[^\"]*\"|'[^']*')*)?)";
 
-    // <style ...> ... </style> block detection (case-insensitive)
-    private static final Pattern STYLE_BLOCK_PATTERN =
-            Pattern.compile("<style(?:\\s[^>]*)?>([\\s\\S]*?)</style\\s*>", Pattern.CASE_INSENSITIVE);
+    // <script ...> ... </script>: group 1 = attributes, group 2 = content
+    private static final Pattern SCRIPT_BLOCK_PATTERN = Pattern.compile(
+            "<script" + START_TAG_ATTRIBUTES + ">([\\s\\S]*?)</script\\s*>", Pattern.CASE_INSENSITIVE);
 
-    // --- JavaScript regex patterns ---
-    private static final Pattern JS_KEYWORD_PATTERN =
-            Pattern.compile("\\b(var|let|const|function|return|if|else|for|while|do|switch|case|break|continue|" +
-                    "new|this|typeof|instanceof|try|catch|finally|throw|class|extends|super|" +
-                    "import|export|default|async|await|yield|of|in|void|delete|" +
-                    "true|false|null|undefined)\\b");
+    // <style ...> ... </style>: group 1 = attributes, group 2 = content
+    private static final Pattern STYLE_BLOCK_PATTERN = Pattern.compile(
+            "<style" + START_TAG_ATTRIBUTES + ">([\\s\\S]*?)</style\\s*>", Pattern.CASE_INSENSITIVE);
 
-    private static final Pattern JS_STRING_PATTERN =
-            Pattern.compile("(\"(?:[^\"\\\\]|\\\\.)*\"|'(?:[^'\\\\]|\\\\.)*'|`(?:[^`\\\\]|\\\\.)*`)");
+    private static final Pattern TYPE_ATTRIBUTE_PATTERN =
+            Pattern.compile("\\btype\\s*=\\s*[\"']([^\"']*)[\"']", Pattern.CASE_INSENSITIVE);
 
-    private static final Pattern JS_NUMBER_PATTERN =
-            Pattern.compile("\\b(0[xX][0-9a-fA-F]+|0[bB][01]+|0[oO][0-7]+|\\d+\\.?\\d*(?:[eE][+-]?\\d+)?)\\b");
-
-    private static final Pattern JS_LINE_COMMENT_PATTERN =
-            Pattern.compile("//[^\n]*");
-
-    private static final Pattern JS_BLOCK_COMMENT_PATTERN =
-            Pattern.compile("/\\*[\\s\\S]*?\\*/");
-
-    // --- CSS regex patterns ---
-    private static final Pattern CSS_BLOCK_COMMENT_PATTERN =
-            Pattern.compile("/\\*[\\s\\S]*?\\*/");
-
-    private static final Pattern CSS_AT_RULE_PATTERN =
-            Pattern.compile("@(media|import|keyframes|font-face|charset|supports|page|namespace|" +
-                    "layer|property|container|scope)\\b");
-
-    private static final Pattern CSS_PROPERTY_PATTERN =
-            Pattern.compile("(?<=^|[{;\\n])\\s*([a-zA-Z-][a-zA-Z0-9-]*)\\s*:", Pattern.MULTILINE);
-
-    private static final Pattern CSS_SELECTOR_PATTERN =
-            Pattern.compile("(?<=^|\\})\\s*([^{}@/][^{}]*?)\\s*\\{", Pattern.MULTILINE);
-
-    private static final Pattern CSS_STRING_PATTERN =
-            Pattern.compile("(\"(?:[^\"\\\\]|\\\\.)*\"|'(?:[^'\\\\]|\\\\.)*')");
+    // Start of an HTML / tag-library start tag
+    private static final Pattern START_TAG_PATTERN = Pattern.compile("<([a-zA-Z][\\w:.-]*)");
 
     @Override
     public void annotate(@NotNull PsiElement element, @NotNull AnnotationHolder holder) {
         // Only process at PsiFile level to avoid duplicate annotations
-        if (!(element instanceof PsiFile)) {
+        if (!(element instanceof PsiFile file)) {
             return;
         }
-
-        PsiFile file = (PsiFile) element;
-        String fileName = file.getName().toLowerCase();
-
-        // Only process JSP files
+        String fileName = file.getName().toLowerCase(Locale.ROOT);
         if (!JspFiles.isJspName(fileName)) {
             return;
         }
 
         String text = file.getText();
         int baseOffset = file.getTextRange().getStartOffset();
+        HighlightSink sink = (start, end, key) -> holder.newSilentAnnotation(HighlightSeverity.INFORMATION)
+                .range(new TextRange(baseOffset + start, baseOffset + end))
+                .textAttributes(key)
+                .create();
 
-        // Order matters: comments first (to avoid highlighting inside comments),
-        // then directives, JSTL, EL, and finally standalone scriptlet delimiters.
-
-        // Track comment ranges to skip them in later passes
-        boolean[] inComment = new boolean[text.length()];
-
-        // 1. JSP comments
-        highlightPattern(text, baseOffset, JSP_COMMENT_PATTERN, JspHighlightColors.JSP_COMMENT, holder, inComment, true);
-
-        // 2. JSP directives
-        highlightPattern(text, baseOffset, JSP_DIRECTIVE_PATTERN, JspHighlightColors.JSP_DIRECTIVE, holder, inComment, false);
-
-        // 3. Tag-library tags (JSTL, Spring, jsp:*, and any prefix declared in this file)
+        boolean jsAvailable = Language.findLanguageByID("JavaScript") != null
+                || Language.findLanguageByID("ECMAScript 6") != null;
+        boolean cssAvailable = Language.findLanguageByID("CSS") != null;
         Pattern tagPattern = buildTagPattern(collectTagPrefixes(text));
-        highlightJstlTags(text, baseOffset, holder, inComment, tagPattern);
 
-        // 4. EL expressions
-        highlightElExpressions(text, baseOffset, holder, inComment);
+        boolean[] inComment = highlight(text, tagPattern, !jsAvailable, !cssAvailable, sink);
 
-        // 5. Scriptlet delimiters (excluding those inside directives/comments)
-        highlightScriptletDelimiters(text, baseOffset, holder, inComment);
-
-        // 6. Structural problems: unclosed <% ... %>, unbalanced tag-library tags
+        // Structural problems: unclosed <% ... %>, unbalanced tag-library tags
         checkScriptletBalance(text, baseOffset, holder, inComment);
         if (!fileName.endsWith(".jspf")) {
             // Fragments are often opened in one file and closed in another, so only check full pages
             checkTagBalance(text, baseOffset, holder, inComment, tagPattern);
         }
-
-        // 7. Regex-based JS/CSS highlighting as fallback when language plugins are unavailable
-        boolean jsAvailable = Language.findLanguageByID("JavaScript") != null
-                || Language.findLanguageByID("ECMAScript 6") != null;
-        boolean cssAvailable = Language.findLanguageByID("CSS") != null;
-
-        if (!jsAvailable) {
-            highlightScriptBlocks(text, baseOffset, holder, inComment);
-        }
-        if (!cssAvailable) {
-            highlightStyleBlocks(text, baseOffset, holder, inComment);
-        }
     }
 
-    // ==================== Script (JavaScript) fallback highlighting ====================
+    /**
+     * Highlights a JSP page. Offsets given to the sink are offsets into {@code text}.
+     *
+     * @param highlightJs  color JavaScript ourselves ({@code <script>}, {@code on*="..."}): no JavaScript plugin
+     * @param highlightCss color CSS ourselves ({@code <style>}, {@code style="..."}): no CSS plugin
+     * @return which characters are inside JSP comments
+     */
+    static boolean[] highlight(String text, Pattern tagPattern, boolean highlightJs, boolean highlightCss,
+                               HighlightSink sink) {
+        // Order matters: comments first (to avoid highlighting inside comments),
+        // then directives, tags, EL, and finally standalone scriptlet delimiters.
+        boolean[] inComment = new boolean[text.length()];
 
-    private void highlightScriptBlocks(String text, int baseOffset, AnnotationHolder holder, boolean[] inComment) {
-        Matcher blockMatcher = SCRIPT_BLOCK_PATTERN.matcher(text);
-        while (blockMatcher.find()) {
-            if (isInComment(inComment, blockMatcher.start(), blockMatcher.end())) {
+        // 1. JSP comments
+        Matcher comment = JSP_COMMENT_PATTERN.matcher(text);
+        while (comment.find()) {
+            sink.add(comment.start(), comment.end(), JspHighlightColors.JSP_COMMENT);
+            markRange(inComment, comment.start(), comment.end());
+        }
+
+        // 2. JSP directives
+        Matcher directive = JSP_DIRECTIVE_PATTERN.matcher(text);
+        while (directive.find()) {
+            if (!isInComment(inComment, directive.start(), directive.end())) {
+                sink.add(directive.start(), directive.end(), JspHighlightColors.JSP_DIRECTIVE);
+            }
+        }
+
+        // 3. Tag-library tags (JSTL, Spring, jsp:*, and any prefix declared in this file)
+        highlightJstlTags(text, sink, inComment, tagPattern);
+
+        // 4. EL expressions
+        highlightElExpressions(text, sink, inComment);
+
+        // 5. Scriptlet delimiters (excluding those inside directives/comments)
+        highlightScriptletDelimiters(text, sink, inComment);
+
+        // 6. JavaScript / CSS when the IDE has no plugin for them (IntelliJ IDEA Community)
+        if (highlightJs || highlightCss) {
+            highlightEmbeddedCode(text, inComment, highlightJs, highlightCss, sink);
+        }
+        return inComment;
+    }
+
+    // ==================== JavaScript / CSS ====================
+
+    /** JSP comments, JSP elements and EL: text the browser never sees as written. */
+    static boolean[] jspMask(String text, boolean[] inComment) {
+        boolean[] mask = inComment.clone();
+        Matcher element = JSP_ELEMENT_PATTERN.matcher(text);
+        while (element.find()) {
+            if (!inComment[element.start()]) {
+                markRange(mask, element.start(), element.end());
+            }
+        }
+        Matcher el = EL_PATTERN.matcher(text);
+        while (el.find()) {
+            if (!mask[el.start()]) {
+                markRange(mask, el.start(), el.end());
+            }
+        }
+        return mask;
+    }
+
+    private static void highlightEmbeddedCode(String text, boolean[] inComment, boolean js, boolean css,
+                                              HighlightSink sink) {
+        boolean[] mask = jspMask(text, inComment);
+        boolean[] embedded = new boolean[text.length()];
+
+        Matcher script = SCRIPT_BLOCK_PATTERN.matcher(text);
+        while (script.find()) {
+            if (mask[script.start()]) {
                 continue;
             }
-            String content = blockMatcher.group(1);
-            int contentOffset = blockMatcher.start(1);
-            highlightJavaScript(content, baseOffset + contentOffset, holder);
+            markRange(embedded, script.start(2), script.end(2));
+            if (js && isJavaScriptType(script.group(1))) {
+                JsHighlighter.highlight(text, script.start(2), script.end(2), mask, sink);
+            }
         }
-    }
 
-    private void highlightJavaScript(String code, int baseOffset, AnnotationHolder holder) {
-        // Track ranges already highlighted (comments and strings first, to avoid keyword matches inside them)
-        boolean[] highlighted = new boolean[code.length()];
-
-        // 1. Block comments
-        highlightAndMark(code, baseOffset, JS_BLOCK_COMMENT_PATTERN, JspHighlightColors.JS_COMMENT, holder, highlighted);
-
-        // 2. Line comments
-        highlightAndMark(code, baseOffset, JS_LINE_COMMENT_PATTERN, JspHighlightColors.JS_COMMENT, holder, highlighted);
-
-        // 3. Strings
-        highlightAndMark(code, baseOffset, JS_STRING_PATTERN, JspHighlightColors.JS_STRING, holder, highlighted);
-
-        // 4. Numbers (skip if inside already highlighted range)
-        highlightIfFree(code, baseOffset, JS_NUMBER_PATTERN, JspHighlightColors.JS_NUMBER, holder, highlighted);
-
-        // 5. Keywords (skip if inside already highlighted range)
-        highlightIfFree(code, baseOffset, JS_KEYWORD_PATTERN, JspHighlightColors.JS_KEYWORD, holder, highlighted);
-    }
-
-    // ==================== Style (CSS) fallback highlighting ====================
-
-    private void highlightStyleBlocks(String text, int baseOffset, AnnotationHolder holder, boolean[] inComment) {
-        Matcher blockMatcher = STYLE_BLOCK_PATTERN.matcher(text);
-        while (blockMatcher.find()) {
-            if (isInComment(inComment, blockMatcher.start(), blockMatcher.end())) {
+        Matcher style = STYLE_BLOCK_PATTERN.matcher(text);
+        while (style.find()) {
+            if (mask[style.start()]) {
                 continue;
             }
-            String content = blockMatcher.group(1);
-            int contentOffset = blockMatcher.start(1);
-            highlightCss(content, baseOffset + contentOffset, holder);
+            markRange(embedded, style.start(2), style.end(2));
+            String type = typeOf(style.group(1));
+            if (css && (type.isEmpty() || type.contains("css"))) {
+                CssHighlighter.stylesheet(text, style.start(2), style.end(2), mask, sink);
+            }
         }
+
+        highlightCodeAttributes(text, mask, embedded, js, css, sink);
     }
 
-    private void highlightCss(String code, int baseOffset, AnnotationHolder holder) {
-        boolean[] highlighted = new boolean[code.length()];
+    private static boolean isJavaScriptType(String attributes) {
+        String type = typeOf(attributes);
+        return type.isEmpty() || type.equals("module") || type.contains("javascript") || type.contains("ecmascript")
+                || type.contains("json") || type.contains("jsx") || type.contains("babel");
+    }
 
-        // 1. Block comments
-        highlightAndMark(code, baseOffset, CSS_BLOCK_COMMENT_PATTERN, JspHighlightColors.CSS_COMMENT, holder, highlighted);
+    private static String typeOf(String attributes) {
+        if (attributes == null) {
+            return "";
+        }
+        Matcher type = TYPE_ATTRIBUTE_PATTERN.matcher(attributes);
+        return type.find() ? type.group(1).trim().toLowerCase(Locale.ROOT) : "";
+    }
 
-        // 2. Strings
-        highlightAndMark(code, baseOffset, CSS_STRING_PATTERN, JspHighlightColors.CSS_VALUE, holder, highlighted);
-
-        // 3. @-rules
-        highlightIfFree(code, baseOffset, CSS_AT_RULE_PATTERN, JspHighlightColors.CSS_AT_RULE, holder, highlighted);
-
-        // 4. Selectors (text before {)
-        Matcher selMatcher = CSS_SELECTOR_PATTERN.matcher(code);
-        while (selMatcher.find()) {
-            int start = selMatcher.start(1);
-            int end = selMatcher.end(1);
-            if (!isInHighlighted(highlighted, start, end)) {
-                String selector = selMatcher.group(1).trim();
-                if (!selector.isEmpty()) {
-                    // Recalculate trimmed positions
-                    int trimStart = selMatcher.start(1) + (selMatcher.group(1).length() - selMatcher.group(1).stripLeading().length());
-                    int trimEnd = trimStart + selector.length();
-                    createAnnotation(holder, baseOffset + trimStart, baseOffset + trimEnd, JspHighlightColors.CSS_SELECTOR);
+    /** {@code style="..."} holds CSS declarations, {@code onclick="..."} and friends hold JavaScript. */
+    private static void highlightCodeAttributes(String text, boolean[] mask, boolean[] embedded,
+                                                boolean js, boolean css, HighlightSink sink) {
+        int n = text.length();
+        Matcher tag = START_TAG_PATTERN.matcher(text);
+        int from = 0;
+        while (from < n && tag.find(from)) {
+            int p = tag.end();
+            if (mask[tag.start()] || embedded[tag.start()]) {
+                from = p;
+                continue;
+            }
+            while (p < n) {
+                if (mask[p]) {
+                    p++;
+                    continue;
                 }
+                char c = text.charAt(p);
+                if (c == '>' || c == '<') {
+                    break;
+                }
+                if (!Character.isLetter(c)) {
+                    p++;
+                    continue;
+                }
+                int nameStart = p;
+                while (p < n && !mask[p] && isAttributeNameChar(text.charAt(p))) {
+                    p++;
+                }
+                String name = text.substring(nameStart, p).toLowerCase(Locale.ROOT);
+                int q = skipWhitespace(text, p);
+                if (q >= n || text.charAt(q) != '=') {
+                    continue;
+                }
+                q = skipWhitespace(text, q + 1);
+                if (q >= n || (text.charAt(q) != '"' && text.charAt(q) != '\'')) {
+                    p = q;
+                    continue;
+                }
+                char quote = text.charAt(q);
+                int valueStart = q + 1;
+                int valueEnd = valueStart;
+                while (valueEnd < n && (mask[valueEnd] || text.charAt(valueEnd) != quote)) {
+                    valueEnd++;
+                }
+                if (css && name.equals("style")) {
+                    CssHighlighter.declarations(text, valueStart, valueEnd, mask, sink);
+                } else if (js && name.length() > 2 && name.startsWith("on")) {
+                    JsHighlighter.highlight(text, valueStart, valueEnd, mask, sink);
+                }
+                p = valueEnd + 1;
             }
-        }
-
-        // 5. Properties (name before :)
-        Matcher propMatcher = CSS_PROPERTY_PATTERN.matcher(code);
-        while (propMatcher.find()) {
-            int start = propMatcher.start(1);
-            int end = propMatcher.end(1);
-            if (!isInHighlighted(highlighted, start, end)) {
-                createAnnotation(holder, baseOffset + start, baseOffset + end, JspHighlightColors.CSS_PROPERTY);
-            }
+            from = Math.max(p, tag.end());
         }
     }
 
-    // ==================== Utility methods for fallback highlighting ====================
+    private static boolean isAttributeNameChar(char c) {
+        return Character.isLetterOrDigit(c) || c == '-' || c == '_' || c == ':' || c == '.';
+    }
 
-    private void highlightAndMark(String code, int baseOffset, Pattern pattern,
-                                  TextAttributesKey key, AnnotationHolder holder, boolean[] highlighted) {
-        Matcher matcher = pattern.matcher(code);
-        while (matcher.find()) {
-            createAnnotation(holder, baseOffset + matcher.start(), baseOffset + matcher.end(), key);
-            markRange(highlighted, matcher.start(), matcher.end());
+    private static int skipWhitespace(String text, int p) {
+        while (p < text.length() && Character.isWhitespace(text.charAt(p))) {
+            p++;
         }
+        return p;
     }
 
-    private void highlightIfFree(String code, int baseOffset, Pattern pattern,
-                                 TextAttributesKey key, AnnotationHolder holder, boolean[] highlighted) {
-        Matcher matcher = pattern.matcher(code);
-        while (matcher.find()) {
-            if (!isInHighlighted(highlighted, matcher.start(), matcher.end())) {
-                createAnnotation(holder, baseOffset + matcher.start(), baseOffset + matcher.end(), key);
-            }
-        }
-    }
-
-    private static boolean isInHighlighted(boolean[] arr, int start, int end) {
-        for (int i = start; i < end && i < arr.length; i++) {
-            if (arr[i]) return true;
-        }
-        return false;
-    }
-
-    private void createAnnotation(AnnotationHolder holder, int start, int end, TextAttributesKey key) {
-        holder.newSilentAnnotation(HighlightSeverity.INFORMATION)
-                .range(new TextRange(start, end))
-                .textAttributes(key)
-                .create();
-    }
-
-    // ==================== Original JSP highlighting methods ====================
-
-    private void highlightPattern(String text, int baseOffset, Pattern pattern,
-                                  TextAttributesKey key, AnnotationHolder holder,
-                                  boolean[] inComment, boolean markAsComment) {
-        Matcher matcher = pattern.matcher(text);
-        while (matcher.find()) {
-            if (!markAsComment && isInComment(inComment, matcher.start(), matcher.end())) {
-                continue;
-            }
-            TextRange range = new TextRange(baseOffset + matcher.start(), baseOffset + matcher.end());
-            holder.newSilentAnnotation(HighlightSeverity.INFORMATION)
-                    .range(range)
-                    .textAttributes(key)
-                    .create();
-            if (markAsComment) {
-                markRange(inComment, matcher.start(), matcher.end());
-            }
-        }
-    }
+    // ==================== JSP highlighting ====================
 
     static Set<String> collectTagPrefixes(String text) {
         Set<String> prefixes = new TreeSet<>(DEFAULT_TAG_PREFIXES);
@@ -326,134 +310,62 @@ public class JspAnnotator implements Annotator {
         return Pattern.compile("</?\\s*(" + alternatives + "):([a-zA-Z][\\w.-]*)" + TAG_REST);
     }
 
-    private void highlightJstlTags(String text, int baseOffset, AnnotationHolder holder, boolean[] inComment,
-                                   Pattern tagPattern) {
+    private static void highlightJstlTags(String text, HighlightSink sink, boolean[] inComment, Pattern tagPattern) {
         Matcher matcher = tagPattern.matcher(text);
         while (matcher.find()) {
             if (isInComment(inComment, matcher.start(), matcher.end())) {
                 continue;
             }
-
-            // Highlight the tag name portion: <prefix:tagName or </prefix:tagName
-            // group(1) = prefix, group(2) = tagName
-            // Find the prefix:tagName part after < or </
             int tagStart = matcher.start();
             String fullMatch = matcher.group();
-            int colonIdx = fullMatch.indexOf(':');
-            int prefixStart = -1;
-            for (int i = 0; i < fullMatch.length(); i++) {
-                char ch = fullMatch.charAt(i);
-                if (ch != '<' && ch != '/' && ch != ' ' && ch != '\t') {
-                    prefixStart = i;
-                    break;
-                }
-            }
 
-            if (prefixStart >= 0 && colonIdx >= 0) {
-                String tagNamePart = matcher.group(1) + ":" + matcher.group(2);
-                int nameStart = tagStart + prefixStart;
-                int nameEnd = nameStart + tagNamePart.length();
-                holder.newSilentAnnotation(HighlightSeverity.INFORMATION)
-                        .range(new TextRange(baseOffset + nameStart, baseOffset + nameEnd))
-                        .textAttributes(JspHighlightColors.JSTL_TAG)
-                        .create();
-            }
+            // < or </
+            sink.add(tagStart, tagStart + (fullMatch.startsWith("</") ? 2 : 1), JspHighlightColors.JSTL_TAG);
+            // prefix:tagName
+            sink.add(matcher.start(1), matcher.end(2), JspHighlightColors.JSTL_TAG);
+            // > or />
+            int closeLength = fullMatch.endsWith("/>") ? 2 : 1;
+            sink.add(matcher.end() - closeLength, matcher.end(), JspHighlightColors.JSTL_TAG);
 
-            // Highlight closing > or />
-            if (fullMatch.endsWith("/>")) {
-                holder.newSilentAnnotation(HighlightSeverity.INFORMATION)
-                        .range(new TextRange(baseOffset + matcher.end() - 2, baseOffset + matcher.end()))
-                        .textAttributes(JspHighlightColors.JSTL_TAG)
-                        .create();
-            } else if (fullMatch.endsWith(">")) {
-                holder.newSilentAnnotation(HighlightSeverity.INFORMATION)
-                        .range(new TextRange(baseOffset + matcher.end() - 1, baseOffset + matcher.end()))
-                        .textAttributes(JspHighlightColors.JSTL_TAG)
-                        .create();
-            }
-
-            // Highlight the < or </ at the start
-            if (fullMatch.startsWith("</")) {
-                holder.newSilentAnnotation(HighlightSeverity.INFORMATION)
-                        .range(new TextRange(baseOffset + tagStart, baseOffset + tagStart + 2))
-                        .textAttributes(JspHighlightColors.JSTL_TAG)
-                        .create();
-            } else {
-                holder.newSilentAnnotation(HighlightSeverity.INFORMATION)
-                        .range(new TextRange(baseOffset + tagStart, baseOffset + tagStart + 1))
-                        .textAttributes(JspHighlightColors.JSTL_TAG)
-                        .create();
-            }
-
-            // Highlight attributes within the tag body (group 3 = attributes + closing bracket)
+            // Attribute names (group 3 = attributes + closing bracket)
             String attrPart = matcher.group(3);
             int attrPartStart = matcher.start(3);
             Matcher attrMatcher = ATTRIBUTE_PATTERN.matcher(attrPart);
             while (attrMatcher.find()) {
-                int attrNameStart = attrPartStart + attrMatcher.start(1);
-                int attrNameEnd = attrPartStart + attrMatcher.end(1);
-                holder.newSilentAnnotation(HighlightSeverity.INFORMATION)
-                        .range(new TextRange(baseOffset + attrNameStart, baseOffset + attrNameEnd))
-                        .textAttributes(JspHighlightColors.JSTL_ATTRIBUTE)
-                        .create();
+                sink.add(attrPartStart + attrMatcher.start(1), attrPartStart + attrMatcher.end(1),
+                        JspHighlightColors.JSTL_ATTRIBUTE);
             }
         }
     }
 
-    private void highlightElExpressions(String text, int baseOffset, AnnotationHolder holder, boolean[] inComment) {
+    private static void highlightElExpressions(String text, HighlightSink sink, boolean[] inComment) {
         Matcher matcher = EL_PATTERN.matcher(text);
         while (matcher.find()) {
             if (isInComment(inComment, matcher.start(), matcher.end())) {
                 continue;
             }
-
-            // Highlight delimiter: ${ or #{
-            holder.newSilentAnnotation(HighlightSeverity.INFORMATION)
-                    .range(new TextRange(baseOffset + matcher.start(), baseOffset + matcher.start() + 2))
-                    .textAttributes(JspHighlightColors.EL_DELIMITER)
-                    .create();
-
-            // Highlight closing }
-            holder.newSilentAnnotation(HighlightSeverity.INFORMATION)
-                    .range(new TextRange(baseOffset + matcher.end() - 1, baseOffset + matcher.end()))
-                    .textAttributes(JspHighlightColors.EL_DELIMITER)
-                    .create();
-
-            // Highlight inner expression
+            sink.add(matcher.start(), matcher.start() + 2, JspHighlightColors.EL_DELIMITER);
             if (matcher.end() - matcher.start() > 3) {
-                holder.newSilentAnnotation(HighlightSeverity.INFORMATION)
-                        .range(new TextRange(baseOffset + matcher.start() + 2, baseOffset + matcher.end() - 1))
-                        .textAttributes(JspHighlightColors.EL_EXPRESSION)
-                        .create();
+                sink.add(matcher.start() + 2, matcher.end() - 1, JspHighlightColors.EL_EXPRESSION);
             }
+            sink.add(matcher.end() - 1, matcher.end(), JspHighlightColors.EL_DELIMITER);
         }
     }
 
-    private void highlightScriptletDelimiters(String text, int baseOffset, AnnotationHolder holder, boolean[] inComment) {
+    private static void highlightScriptletDelimiters(String text, HighlightSink sink, boolean[] inComment) {
         Matcher matcher = SCRIPTLET_DELIMITER_PATTERN.matcher(text);
         while (matcher.find()) {
             if (isInComment(inComment, matcher.start(), matcher.end())) {
                 continue;
             }
-
-            // Skip if this delimiter is part of a directive (<%@)
-            String match = matcher.group();
-            if (match.startsWith("<%")) {
-                int afterMatch = matcher.end();
-                if (afterMatch < text.length() && text.charAt(afterMatch) == '@') {
-                    continue;
-                }
-                // Also skip <%-- (comment start)
-                if (afterMatch < text.length() && text.charAt(afterMatch) == '-'
-                        && afterMatch + 1 < text.length() && text.charAt(afterMatch + 1) == '-') {
+            if (matcher.group().startsWith("<%")) {
+                // Skip directives (<%@) and comment starts (<%--)
+                int after = matcher.end();
+                if (text.startsWith("@", after) || text.startsWith("--", after)) {
                     continue;
                 }
             }
-
-            holder.newSilentAnnotation(HighlightSeverity.INFORMATION)
-                    .range(new TextRange(baseOffset + matcher.start(), baseOffset + matcher.end()))
-                    .textAttributes(JspHighlightColors.JSP_SCRIPTLET_DELIMITER)
-                    .create();
+            sink.add(matcher.start(), matcher.end(), JspHighlightColors.JSP_SCRIPTLET_DELIMITER);
         }
     }
 

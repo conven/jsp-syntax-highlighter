@@ -1,6 +1,8 @@
 package com.backendlab.jsp;
 
 import com.intellij.openapi.editor.colors.TextAttributesKey;
+import com.intellij.openapi.fileTypes.PlainSyntaxHighlighter;
+import com.intellij.openapi.fileTypes.SyntaxHighlighter;
 import com.intellij.openapi.options.colors.AttributesDescriptor;
 import com.intellij.openapi.options.colors.ColorDescriptor;
 import com.intellij.openapi.options.colors.ColorSettingsPage;
@@ -8,82 +10,135 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 import javax.swing.*;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.HashMap;
+import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 
 public class JspColorSettingsPage implements ColorSettingsPage {
 
     private static final AttributesDescriptor[] DESCRIPTORS = new AttributesDescriptor[]{
-            new AttributesDescriptor("JSP Directive", JspHighlightColors.JSP_DIRECTIVE),
-            new AttributesDescriptor("Scriptlet Delimiter", JspHighlightColors.JSP_SCRIPTLET_DELIMITER),
-            new AttributesDescriptor("JSP Comment", JspHighlightColors.JSP_COMMENT),
-            new AttributesDescriptor("JSTL Tag", JspHighlightColors.JSTL_TAG),
-            new AttributesDescriptor("JSTL Attribute", JspHighlightColors.JSTL_ATTRIBUTE),
-            new AttributesDescriptor("EL Expression", JspHighlightColors.EL_EXPRESSION),
-            new AttributesDescriptor("EL Delimiter", JspHighlightColors.EL_DELIMITER),
-            // JavaScript fallback
-            new AttributesDescriptor("JavaScript Keyword", JspHighlightColors.JS_KEYWORD),
-            new AttributesDescriptor("JavaScript String", JspHighlightColors.JS_STRING),
-            new AttributesDescriptor("JavaScript Number", JspHighlightColors.JS_NUMBER),
-            new AttributesDescriptor("JavaScript Comment", JspHighlightColors.JS_COMMENT),
-            // CSS fallback
-            new AttributesDescriptor("CSS Property", JspHighlightColors.CSS_PROPERTY),
-            new AttributesDescriptor("CSS Value", JspHighlightColors.CSS_VALUE),
-            new AttributesDescriptor("CSS Comment", JspHighlightColors.CSS_COMMENT),
-            new AttributesDescriptor("CSS At-Rule", JspHighlightColors.CSS_AT_RULE),
-            new AttributesDescriptor("CSS Selector", JspHighlightColors.CSS_SELECTOR),
+            new AttributesDescriptor("JSP//Directive", JspHighlightColors.JSP_DIRECTIVE),
+            new AttributesDescriptor("JSP//Scriptlet delimiter", JspHighlightColors.JSP_SCRIPTLET_DELIMITER),
+            new AttributesDescriptor("JSP//Comment", JspHighlightColors.JSP_COMMENT),
+            new AttributesDescriptor("JSP//Tag library tag", JspHighlightColors.JSTL_TAG),
+            new AttributesDescriptor("JSP//Tag library attribute", JspHighlightColors.JSTL_ATTRIBUTE),
+            new AttributesDescriptor("JSP//EL expression", JspHighlightColors.EL_EXPRESSION),
+            new AttributesDescriptor("JSP//EL delimiter", JspHighlightColors.EL_DELIMITER),
+
+            new AttributesDescriptor("JavaScript//Keyword", JspHighlightColors.JS_KEYWORD),
+            new AttributesDescriptor("JavaScript//String", JspHighlightColors.JS_STRING),
+            new AttributesDescriptor("JavaScript//Escape sequence", JspHighlightColors.JS_STRING_ESCAPE),
+            new AttributesDescriptor("JavaScript//Template interpolation", JspHighlightColors.JS_INTERPOLATION),
+            new AttributesDescriptor("JavaScript//Regular expression", JspHighlightColors.JS_REGEXP),
+            new AttributesDescriptor("JavaScript//Number", JspHighlightColors.JS_NUMBER),
+            new AttributesDescriptor("JavaScript//Comment", JspHighlightColors.JS_COMMENT),
+            new AttributesDescriptor("JavaScript//Function declaration", JspHighlightColors.JS_FUNCTION_DECLARATION),
+            new AttributesDescriptor("JavaScript//Function call", JspHighlightColors.JS_FUNCTION_CALL),
+            new AttributesDescriptor("JavaScript//Class name", JspHighlightColors.JS_CLASS_NAME),
+            new AttributesDescriptor("JavaScript//Property", JspHighlightColors.JS_PROPERTY),
+            new AttributesDescriptor("JavaScript//Global object", JspHighlightColors.JS_GLOBAL),
+
+            new AttributesDescriptor("CSS//Tag selector", JspHighlightColors.CSS_SELECTOR),
+            new AttributesDescriptor("CSS//Class selector", JspHighlightColors.CSS_CLASS),
+            new AttributesDescriptor("CSS//Id selector", JspHighlightColors.CSS_ID),
+            new AttributesDescriptor("CSS//Pseudo-class / element", JspHighlightColors.CSS_PSEUDO),
+            new AttributesDescriptor("CSS//Attribute selector", JspHighlightColors.CSS_ATTRIBUTE),
+            new AttributesDescriptor("CSS//Property", JspHighlightColors.CSS_PROPERTY),
+            new AttributesDescriptor("CSS//Keyword value", JspHighlightColors.CSS_VALUE),
+            new AttributesDescriptor("CSS//Number and unit", JspHighlightColors.CSS_NUMBER),
+            new AttributesDescriptor("CSS//Color", JspHighlightColors.CSS_COLOR),
+            new AttributesDescriptor("CSS//String and URL", JspHighlightColors.CSS_STRING),
+            new AttributesDescriptor("CSS//Function", JspHighlightColors.CSS_FUNCTION),
+            new AttributesDescriptor("CSS//!important", JspHighlightColors.CSS_IMPORTANT),
+            new AttributesDescriptor("CSS//At-rule", JspHighlightColors.CSS_AT_RULE),
+            new AttributesDescriptor("CSS//Comment", JspHighlightColors.CSS_COMMENT),
     };
 
-    private static final String DEMO_TEXT =
-            "<%@ page language=\"java\" contentType=\"text/html; charset=UTF-8\" pageEncoding=\"UTF-8\" %>\n" +
-            "<%@ taglib prefix=\"c\" uri=\"http://java.sun.com/jsp/jstl/core\" %>\n" +
-            "<%@ include file=\"/common/header.jsp\" %>\n" +
-            "\n" +
-            "<%-- This is a JSP comment --%>\n" +
-            "\n" +
-            "<%! private int count = 0; %>\n" +
-            "\n" +
-            "<html>\n" +
-            "<body>\n" +
-            "  <h1>Welcome, ${user.name}!</h1>\n" +
-            "\n" +
-            "  <% String role = request.getParameter(\"role\"); %>\n" +
-            "  <p>Role: <%= role %></p>\n" +
-            "\n" +
-            "  <c:if test=\"${not empty items}\">\n" +
-            "    <c:forEach var=\"item\" items=\"${items}\" varStatus=\"status\">\n" +
-            "      <p>${status.index}: ${item.name} - ${item.price}</p>\n" +
-            "    </c:forEach>\n" +
-            "  </c:if>\n" +
-            "\n" +
-            "  <fmt:formatDate value=\"${now}\" pattern=\"yyyy-MM-dd HH:mm\"/>\n" +
-            "  <spring:message code=\"msg.hello\"/>\n" +
-            "\n" +
-            "  <p>Length: ${fn:length(items)}</p>\n" +
-            "  <p>Deferred: #{bean.property}</p>\n" +
-            "\n" +
-            "  <script>\n" +
-            "    // Initialize page\n" +
-            "    var count = 0;\n" +
-            "    function greet(name) {\n" +
-            "      if (name !== null) {\n" +
-            "        return \"Hello, \" + name;\n" +
-            "      }\n" +
-            "    }\n" +
-            "    /* multi-line comment */\n" +
-            "  </script>\n" +
-            "\n" +
-            "  <style>\n" +
-            "    /* Page styles */\n" +
-            "    body {\n" +
-            "      font-family: Arial, sans-serif;\n" +
-            "      color: #333;\n" +
-            "    }\n" +
-            "    @media (max-width: 768px) {\n" +
-            "      .container { width: 100%; }\n" +
-            "    }\n" +
-            "  </style>\n" +
-            "</body>\n" +
-            "</html>\n";
+    private static final String PLAIN_DEMO = """
+            <%@ page language="java" contentType="text/html; charset=UTF-8" pageEncoding="UTF-8" %>
+            <%@ taglib prefix="c" uri="http://java.sun.com/jsp/jstl/core" %>
+            <%@ include file="/WEB-INF/views/common/header.jsp" %>
+            <%-- A JSP comment is not sent to the browser --%>
+            <%! private int count = 0; %>
+            <html>
+            <head>
+              <style>
+                /* Page styles */
+                body { font-family: "Noto Sans", sans-serif; color: #333; margin: 0 auto; }
+                .card:hover, #main > a[target="_blank"]::after {
+                  background: url(/img/bg.png) no-repeat;
+                  border: 1px solid rgba(0, 0, 0, .1) !important;
+                }
+                @media (max-width: 768px) {
+                  .container { width: calc(100% - 2rem); }
+                }
+              </style>
+            </head>
+            <body>
+              <h1>Welcome, ${user.name}!</h1>
+              <% String role = request.getParameter("role"); %>
+              <p style="color: red; font-weight: bold">Role: <%= role %></p>
+              <c:if test="${not empty items}">
+                <c:forEach var="item" items="${items}" varStatus="status">
+                  <button onclick="select(${status.index}); return false;">${item.name}</button>
+                </c:forEach>
+              </c:if>
+              <script>
+                // Initialize page
+                const userId = '<%= request.getAttribute("userId") %>';
+                class Cart extends Store {}
+                function greet(name) {
+                  const pattern = /^[a-z]+$/i;
+                  return pattern.test(name) ? `Hello, \\${name}\\n` : null;
+                }
+                const total = items.reduce((sum, item) => sum + item.price * 1.1, 0);
+                document.querySelector("#total").textContent = total.toFixed(2);
+                console.log({ count: 42, label: "items" });
+              </script>
+            </body>
+            </html>
+            """;
+
+    private static final Map<String, TextAttributesKey> TAGS = new LinkedHashMap<>();
+    private static final String DEMO_TEXT;
+
+    static {
+        for (int i = 0; i < DESCRIPTORS.length; i++) {
+            TAGS.put("jsp_hl_" + i, DESCRIPTORS[i].getKey());
+        }
+        DEMO_TEXT = markup(PLAIN_DEMO);
+    }
+
+    /** Wraps the ranges the plugin would highlight in the tags the settings page understands. */
+    static String markup(String text) {
+        record Span(int start, int end, TextAttributesKey key) {
+        }
+        List<Span> spans = new ArrayList<>();
+        JspAnnotator.highlight(text, JspAnnotator.buildTagPattern(JspAnnotator.collectTagPrefixes(text)),
+                true, true, (start, end, key) -> spans.add(new Span(start, end, key)));
+        spans.sort(Comparator.comparingInt(Span::start).thenComparing(Comparator.comparingInt(Span::end).reversed()));
+
+        Map<TextAttributesKey, String> tagOf = new HashMap<>();
+        TAGS.forEach((tag, key) -> tagOf.put(key, tag));
+
+        StringBuilder out = new StringBuilder();
+        int written = 0;
+        for (Span span : spans) {
+            String tag = tagOf.get(span.key());
+            if (tag == null || span.start() < written) {
+                continue;               // nested or overlapping ranges cannot be expressed with tags
+            }
+            out.append(text, written, span.start())
+                    .append('<').append(tag).append('>')
+                    .append(text, span.start(), span.end())
+                    .append("</").append(tag).append('>');
+            written = span.end();
+        }
+        return out.append(text.substring(written)).toString();
+    }
 
     @Nullable
     @Override
@@ -93,9 +148,8 @@ public class JspColorSettingsPage implements ColorSettingsPage {
 
     @NotNull
     @Override
-    public com.intellij.openapi.fileTypes.SyntaxHighlighter getHighlighter() {
-        // Return a plain-text highlighter; actual highlighting is done by the annotator
-        return new com.intellij.openapi.fileTypes.PlainSyntaxHighlighter();
+    public SyntaxHighlighter getHighlighter() {
+        return new PlainSyntaxHighlighter();
     }
 
     @NotNull
@@ -107,7 +161,7 @@ public class JspColorSettingsPage implements ColorSettingsPage {
     @Nullable
     @Override
     public Map<String, TextAttributesKey> getAdditionalHighlightingTagToDescriptorMap() {
-        return null;
+        return TAGS;
     }
 
     @NotNull

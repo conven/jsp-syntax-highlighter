@@ -14,7 +14,12 @@
         <li>Tag libraries: jsp:include, c:if, c:forEach, fmt:formatDate, spring:message, and more &mdash;
             plus any prefix declared with &lt;%@ taglib prefix="..." %&gt; in the page</li>
         <li>EL expressions: ${...}, #{...}</li>
-        <li>JavaScript inside &lt;script&gt;, CSS inside &lt;style&gt;, Java inside scriptlets</li>
+        <li>JavaScript in &lt;script&gt; and onclick="..." attributes: keywords, strings, template literals,
+            regular expressions, numbers, functions, classes, properties and common globals</li>
+        <li>CSS in &lt;style&gt; and style="..." attributes: tag / .class / #id / :pseudo / [attribute] selectors,
+            properties, numbers with units, colors, functions, url(), !important, at-rules and nesting</li>
+        <li>JSP and EL inside JavaScript and CSS stay highlighted as JSP</li>
+        <li>Java inside scriptlets</li>
         <li>Customizable colors via Settings &gt; Editor &gt; Color Scheme &gt; JSP</li>
     </ul>
     <b>Editing</b>
@@ -40,6 +45,12 @@
     <change-notes><![CDATA[
     <b>1.1.0</b>
     <ul>
+        <li>Much richer JavaScript and CSS highlighting in Community Edition:
+            functions, classes, properties, regular expressions, template literals, selectors by kind,
+            numbers with units, colors, functions and more</li>
+        <li>JavaScript in on* event attributes and CSS in style attributes are highlighted</li>
+        <li>The color settings page now shows a live preview</li>
+        <li>Fixed: a JSP comment inside &lt;script&gt; or &lt;style&gt; switched off highlighting of the whole block</li>
         <li>Ctrl+Click navigation from include paths to the included file</li>
         <li>Ctrl+/ and Ctrl+Shift+/ insert JSP comments &lt;%-- --%&gt; in markup</li>
         <li>Folding for multi-line scriptlets and JSP comments</li>

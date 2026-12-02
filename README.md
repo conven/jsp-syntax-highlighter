@@ -13,8 +13,9 @@ JSP syntax highlighting for IntelliJ IDEA Community Edition.
 - **JSP comments**: `<%-- --%>`
 - **JSTL tags**: `c:if`, `c:forEach`, `fmt:formatDate`, `spring:message`, and more
 - **EL expressions**: `${...}`, `#{...}`
-- **JavaScript highlighting** inside `<script>` tags
-- **CSS highlighting** inside `<style>` tags
+- **JavaScript** in `<script>` and `onclick="..."` attributes: keywords, strings, template literals, regular expressions, numbers, functions, classes, properties, common globals
+- **CSS** in `<style>` and `style="..."` attributes: tag / `.class` / `#id` / `:pseudo` / `[attribute]` selectors, properties, numbers with units, colors, functions, `url()`, `!important`, at-rules, nesting
+- JSP and EL inside JavaScript / CSS stay highlighted as JSP
 - **Customizable colors** via Settings > Editor > Color Scheme > JSP
 
 ## Installation
