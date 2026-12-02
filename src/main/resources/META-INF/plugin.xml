@@ -29,6 +29,14 @@
         <li>Folding for multi-line scriptlets and JSP comments</li>
         <li>Warnings for an unclosed &lt;% ... %&gt; and unbalanced tag-library tags</li>
     </ul>
+    <b>MyBatis mapper XML</b>
+    <ul>
+        <li>SQL in &lt;select&gt;, &lt;insert&gt;, &lt;update&gt;, &lt;delete&gt; and &lt;sql&gt; (also inside &lt;if&gt;, &lt;where&gt;, &lt;foreach&gt; ...):
+            keywords, functions, strings, numbers and comments</li>
+        <li>#{parameter} and ${substitution} in different colors &mdash; ${...} is pasted into the SQL as-is</li>
+        <li>Conditions in test="..." attributes</li>
+        <li>Colors: Settings &gt; Editor &gt; Color Scheme &gt; MyBatis SQL</li>
+    </ul>
     <b>Why this plugin?</b><br/>
     IntelliJ IDEA Community Edition does not support JSP files natively.
     This plugin brings essential JSP support to Community Edition,
@@ -45,6 +53,7 @@
     <change-notes><![CDATA[
     <b>1.1.0</b>
     <ul>
+        <li>SQL highlighting in MyBatis / iBatis mapper XML, with #{...} and ${...} parameters</li>
         <li>Much richer JavaScript and CSS highlighting in Community Edition:
             functions, classes, properties, regular expressions, template literals, selectors by kind,
             numbers with units, colors, functions and more</li>
@@ -114,8 +123,15 @@
         <gotoDeclarationHandler
             implementation="com.backendlab.jsp.JspIncludeGotoHandler"/>
 
-        <!-- Color Settings Page -->
+        <!-- SQL in MyBatis / iBatis mapper XML -->
+        <annotator
+            language="XML"
+            implementationClass="com.backendlab.jsp.MyBatisAnnotator"/>
+
+        <!-- Color Settings Pages -->
         <colorSettingsPage
             implementation="com.backendlab.jsp.JspColorSettingsPage"/>
+        <colorSettingsPage
+            implementation="com.backendlab.jsp.MyBatisColorSettingsPage"/>
     </extensions>
 </idea-plugin>

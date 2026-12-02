@@ -16,6 +16,7 @@ JSP syntax highlighting for IntelliJ IDEA Community Edition.
 - **JavaScript** in `<script>` and `onclick="..."` attributes: keywords, strings, template literals, regular expressions, numbers, functions, classes, properties, common globals
 - **CSS** in `<style>` and `style="..."` attributes: tag / `.class` / `#id` / `:pseudo` / `[attribute]` selectors, properties, numbers with units, colors, functions, `url()`, `!important`, at-rules, nesting
 - JSP and EL inside JavaScript / CSS stay highlighted as JSP
+- **MyBatis / iBatis mapper XML**: SQL in `<select>` / `<insert>` / `<update>` / `<delete>` / `<sql>` (keywords, functions, strings, numbers, comments), `#{param}` and `${substitution}` in different colors, `test="..."` conditions
 - **Customizable colors** via Settings > Editor > Color Scheme > JSP
 
 ## Installation

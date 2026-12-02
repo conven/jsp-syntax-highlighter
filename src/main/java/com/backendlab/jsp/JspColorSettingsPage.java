@@ -16,6 +16,7 @@ import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.function.Consumer;
 
 public class JspColorSettingsPage implements ColorSettingsPage {
 
@@ -114,17 +115,21 @@ public class JspColorSettingsPage implements ColorSettingsPage {
         DEMO_TEXT = markup(PLAIN_DEMO);
     }
 
-    /** Wraps the ranges the plugin would highlight in the tags the settings page understands. */
     static String markup(String text) {
+        return markup(text, TAGS, sink -> JspAnnotator.highlight(text,
+                JspAnnotator.buildTagPattern(JspAnnotator.collectTagPrefixes(text)), true, true, sink));
+    }
+
+    /** Wraps the ranges a highlighter reports in the tags a settings page understands. */
+    static String markup(String text, Map<String, TextAttributesKey> tags, Consumer<HighlightSink> highlighter) {
         record Span(int start, int end, TextAttributesKey key) {
         }
         List<Span> spans = new ArrayList<>();
-        JspAnnotator.highlight(text, JspAnnotator.buildTagPattern(JspAnnotator.collectTagPrefixes(text)),
-                true, true, (start, end, key) -> spans.add(new Span(start, end, key)));
+        highlighter.accept((start, end, key) -> spans.add(new Span(start, end, key)));
         spans.sort(Comparator.comparingInt(Span::start).thenComparing(Comparator.comparingInt(Span::end).reversed()));
 
         Map<TextAttributesKey, String> tagOf = new HashMap<>();
-        TAGS.forEach((tag, key) -> tagOf.put(key, tag));
+        tags.forEach((tag, key) -> tagOf.put(key, tag));
 
         StringBuilder out = new StringBuilder();
         int written = 0;

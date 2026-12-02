@@ -113,6 +113,28 @@ public final class JspHighlightColors {
 
     public static final TextAttributesKey CSS_AT_RULE =
             createTextAttributesKey("CSS_AT_RULE", DefaultLanguageHighlighterColors.KEYWORD);
+    // SQL in MyBatis / iBatis mapper XML
+    public static final TextAttributesKey SQL_KEYWORD =
+            createTextAttributesKey("MYBATIS_SQL_KEYWORD", DefaultLanguageHighlighterColors.KEYWORD);
+
+    public static final TextAttributesKey SQL_FUNCTION =
+            createTextAttributesKey("MYBATIS_SQL_FUNCTION", DefaultLanguageHighlighterColors.FUNCTION_CALL);
+
+    public static final TextAttributesKey SQL_STRING =
+            createTextAttributesKey("MYBATIS_SQL_STRING", DefaultLanguageHighlighterColors.STRING);
+
+    public static final TextAttributesKey SQL_NUMBER =
+            createTextAttributesKey("MYBATIS_SQL_NUMBER", DefaultLanguageHighlighterColors.NUMBER);
+
+    public static final TextAttributesKey SQL_COMMENT =
+            createTextAttributesKey("MYBATIS_SQL_COMMENT", DefaultLanguageHighlighterColors.LINE_COMMENT);
+
+    public static final TextAttributesKey SQL_PARAMETER =
+            createTextAttributesKey("MYBATIS_PARAMETER", DefaultLanguageHighlighterColors.INSTANCE_FIELD);
+
+    public static final TextAttributesKey SQL_SUBSTITUTION =
+            createTextAttributesKey("MYBATIS_SUBSTITUTION", DefaultLanguageHighlighterColors.METADATA);
+
     private JspHighlightColors() {
     }
 }
