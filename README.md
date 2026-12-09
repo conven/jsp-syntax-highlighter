@@ -2,7 +2,7 @@
 
 JSP syntax highlighting for IntelliJ IDEA Community Edition.
 
-> 🇰🇷 **IntelliJ 커뮤니티(무료)에서 JSP 하이라이팅** — [한국어 설명](#한국어) · [소개 페이지 (백엔드랩)](https://backend-lab.com/tools/jsp-syntax-highlighter)
+> 🇰🇷 **인텔리제이(IntelliJ) 커뮤니티(무료)에서 JSP 하이라이팅** — [한국어 설명](#한국어) · [소개 페이지 (백엔드랩)](https://backend-lab.com/tools/jsp-syntax-highlighter)
 
 | Before (Community, no plugin) | After |
 |---|---|
@@ -74,9 +74,9 @@ This project is licensed under the [MIT License](LICENSE).
 
 ## 한국어
 
-### IntelliJ 커뮤니티 버전에서 JSP 하이라이팅이 안 될 때
+### 인텔리제이(IntelliJ) 커뮤니티 버전에서 JSP 하이라이팅이 안 될 때
 
-IntelliJ IDEA의 JSP 지원은 유료인 **Ultimate**에만 들어 있습니다. 무료인 **Community Edition**에서는 `.jsp` 파일의 지시문 · EL · 스크립트가 거의 한 가지 색으로 보입니다.
+인텔리제이(IntelliJ IDEA)의 JSP 지원은 유료인 **Ultimate**에만 들어 있습니다. 무료인 **Community Edition**에서는 `.jsp` 파일의 지시문 · EL · 스크립트가 거의 한 가지 색으로 보입니다.
 **JSP Syntax Highlighter**는 그 빈자리를 채우는 무료 오픈소스(MIT) 플러그인입니다.
 
 자세한 소개와 설치 전 · 후 비교: **[backend-lab.com/tools/jsp-syntax-highlighter](https://backend-lab.com/tools/jsp-syntax-highlighter)**
