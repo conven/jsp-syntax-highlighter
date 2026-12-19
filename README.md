@@ -62,6 +62,7 @@ Found a bug or have a suggestion? Please [open an issue](https://github.com/conv
 
 ## Links
 
+- **Author**: 구제근 · [BackendLab](https://backend-lab.com/about)
 - **Homepage**: [https://backend-lab.com](https://backend-lab.com)
 - **JetBrains Marketplace**: [JSP Syntax Highlighter](https://plugins.jetbrains.com/plugin/30489-jsp-syntax-highlighter)
 - **Source code**: [github.com/conven/jsp-syntax-highlighter](https://github.com/conven/jsp-syntax-highlighter)
@@ -108,4 +109,4 @@ This project is licensed under the [MIT License](LICENSE).
 
 버그 제보 · 기능 제안은 [GitHub 이슈](https://github.com/conven/jsp-syntax-highlighter/issues)로 남겨 주세요.
 
-만든 곳: [백엔드랩 backend-lab](https://backend-lab.com)
+만든 사람: 구제근 · [백엔드랩 backend-lab](https://backend-lab.com/about)
